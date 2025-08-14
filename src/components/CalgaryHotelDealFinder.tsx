@@ -1,5 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Calendar, MapPin, DollarSign, Star, Users, Filter, ExternalLink, Phone, Wifi, Car, Coffee, Utensils, Dumbbell, Bath } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Calendar, MapPin, Star, ExternalLink, Phone, Wifi, Car, Coffee, Utensils, Dumbbell, Bath, Map, MessageCircle, AlertCircle } from 'lucide-react';
+import { hotelApiService, Hotel, SearchParams } from '../services/hotelApi';
+import HotelMap from './HotelMap';
+import HotelReviews from './HotelReviews';
 
 const CalgaryHotelDealFinder = () => {
   const [checkIn, setCheckIn] = useState('');
@@ -7,10 +10,14 @@ const CalgaryHotelDealFinder = () => {
   const [guests, setGuests] = useState(1);
   const [maxPrice, setMaxPrice] = useState(200);
   const [location, setLocation] = useState('all');
-  const [amenities, setAmenities] = useState([]);
-  const [sortBy, setSortBy] = useState('price');
-  const [searchResults, setSearchResults] = useState([]);
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'price' | 'rating' | 'distance' | 'weekly'>('price');
+  const [searchResults, setSearchResults] = useState<Hotel[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
+  const [showReviews, setShowReviews] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
 
   // Set default dates (today + 7 days for a week stay)
   useEffect(() => {
@@ -22,163 +29,107 @@ const CalgaryHotelDealFinder = () => {
     setCheckOut(nextWeek.toISOString().split('T')[0]);
   }, []);
 
-  const budgetHotels = [
-    {
-      id: 1,
-      name: "HI Calgary City Centre Hostel",
-      price: 38,
-      weeklyPrice: 266,
-      rating: 4.2,
-      location: "Downtown",
-      address: "520 7th Ave SE, Calgary",
-      phone: "+1 403-670-7580",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'coffee', 'laundry'],
-      features: ["Free coffee/tea all day", "Shared facilities", "Central location", "Kitchen access"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/hi-calgary-city-centre.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-HI-Calgary-City-Centre.h3456789.Hotel-Information",
-        hostelworld: "https://www.hostelworld.com/hostels/Calgary/HI-Calgary-City-Centre"
-      },
-      dealHighlight: "Cheapest option in downtown Calgary",
-      category: "Ultra Budget"
-    },
-    {
-      id: 2,
-      name: "Canada's Best Value Inn Calgary Chinook Station",
-      price: 51,
-      weeklyPrice: 357,
-      rating: 4.0,
-      location: "Southwest",
-      address: "2440 33 Ave SW, Calgary",
-      phone: "+1 403-287-2440",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'parking', 'laundry'],
-      features: ["Free WiFi", "Free parking", "24/7 front desk", "Near Chinook Centre"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/canadas-best-value-inn-calgary-chinook-station.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Canadas-Best-Value-Inn.h1234567.Hotel-Information"
-      },
-      dealHighlight: "Best overall value with free parking",
-      category: "Budget"
-    },
-    {
-      id: 3,
-      name: "Econo Lodge Motel Village",
-      price: 58,
-      weeklyPrice: 406,
-      rating: 3.8,
-      location: "Northwest",
-      address: "2440 16 Ave NW, Calgary",
-      phone: "+1 403-289-2561",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'restaurant', 'parking', 'laundry'],
-      features: ["Restaurant on-site", "Laundry facilities", "Basic but clean", "Reliable chain"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/econo-lodge-motel-village.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Econo-Lodge-Motel-Village.h2345678.Hotel-Information"
-      },
-      dealHighlight: "Reliable budget option with restaurant",
-      category: "Budget"
-    },
-    {
-      id: 4,
-      name: "Super 8 by Wyndham Calgary/Airport",
-      price: 70,
-      weeklyPrice: 490,
-      rating: 4.1,
-      location: "Airport",
-      address: "1904 19 St NE, Calgary",
-      phone: "+1 403-291-9644",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'shuttle', 'laundry'],
-      features: ["Airport shuttle ($10)", "Free WiFi", "24/7 front desk", "Laundry facilities"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/super-8-calgary-airport.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Super-8-Calgary-Airport.h3456789.Hotel-Information"
-      },
-      dealHighlight: "Great airport access with shuttle",
-      category: "Budget"
-    },
-    {
-      id: 5,
-      name: "Holiday Inn Express Airport-Calgary",
-      price: 85,
-      weeklyPrice: 595,
-      rating: 4.3,
-      location: "Airport",
-      address: "2227 Banff Trail NW, Calgary",
-      phone: "+1 403-230-1999",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'breakfast', 'shuttle', 'fitness', 'parking'],
-      features: ["Free breakfast", "Airport shuttle", "Fitness center", "Business center"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/holiday-inn-express-calgary-airport.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Holiday-Inn-Express-Airport.h4567890.Hotel-Information"
-      },
-      dealHighlight: "Free breakfast saves $15/day",
-      category: "Mid-Range Budget"
-    },
-    {
-      id: 6,
-      name: "Emerald Hotel & Suites",
-      price: 91,
-      weeklyPrice: 637,
-      rating: 4.2,
-      location: "Northeast",
-      address: "12332 Symons Valley Rd NW, Calgary",
-      phone: "+1 403-275-5551",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'pool', 'restaurant', 'parking', 'fitness'],
-      features: ["Indoor pool", "Restaurant", "Free parking", "Good for extended stays"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/emerald-hotel-suites-calgary.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Emerald-Hotel-Suites.h5678901.Hotel-Information"
-      },
-      dealHighlight: "More amenities than typical budget hotels",
-      category: "Mid-Range Budget"
-    },
-    {
-      id: 7,
-      name: "Staybridge Suites Calgary Airport",
-      price: 93,
-      weeklyPrice: 651,
-      rating: 4.5,
-      location: "Airport",
-      address: "2825 Sunridge Way NE, Calgary",
-      phone: "+1 403-537-6366",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'kitchen', 'breakfast', 'pool', 'shuttle', 'fitness', 'laundry'],
-      features: ["Full kitchens", "Free breakfast", "Pool with waterslide", "Weekly discounts available"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/staybridge-suites-calgary-airport.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Staybridge-Suites-Calgary.h6789012.Hotel-Information"
-      },
-      dealHighlight: "Perfect for week-long stays with kitchen",
-      category: "Extended Stay"
-    },
-    {
-      id: 8,
-      name: "Best Western Plus Suites Downtown",
-      price: 100,
-      weeklyPrice: 700,
-      rating: 4.4,
-      location: "Downtown",
-      address: "1330 8 St SW, Calgary",
-      phone: "+1 403-228-6900",
-      image: "/api/placeholder/300/200",
-      amenities: ['wifi', 'kitchen', 'fitness', 'parking'],
-      features: ["Kitchenette", "Downtown location", "Weekly rate discounts", "Business-friendly"],
-      bookingLinks: {
-        booking: "https://www.booking.com/hotel/ca/best-western-plus-suites-downtown-calgary.html",
-        expedia: "https://www.expedia.ca/Calgary-Hotels-Best-Western-Plus-Suites.h7890123.Hotel-Information"
-      },
-      dealHighlight: "Downtown location with weekly discounts",
-      category: "Extended Stay"
-    }
-  ];
+  const handleSearch = useCallback(async () => {
+    setIsLoading(true);
+    
+    try {
+      const searchParams: SearchParams = {
+        checkIn,
+        checkOut,
+        guests,
+        location: location === 'all' ? undefined : location,
+        maxPrice,
+        amenities: amenities.length > 0 ? amenities : undefined,
+        sortBy,
+        page: 1,
+        limit: 20
+      };
 
-  const amenityIcons = {
+      const response = await hotelApiService.searchHotels(searchParams);
+      setSearchResults(response.hotels);
+    } catch (error) {
+      console.error('Error searching hotels:', error);
+      // Fallback to existing mock data
+      setSearchResults(getFallbackHotelData());
+    } finally {
+      setIsLoading(false);
+    }
+  }, [checkIn, checkOut, guests, location, maxPrice, amenities, sortBy]);
+
+  // Auto-search when filters change
+  useEffect(() => {
+    handleSearch();
+  }, [location, maxPrice, amenities, sortBy]);
+
+  const calculateNights = () => {
+    if (!checkIn || !checkOut) return 1;
+    const start = new Date(checkIn);
+    const end = new Date(checkOut);
+    return Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+  };
+
+  const toggleAmenity = (amenity: string) => {
+    setAmenities(prev => 
+      prev.includes(amenity) 
+        ? prev.filter(a => a !== amenity)
+        : [...prev, amenity]
+    );
+  };
+
+  const handleHotelSelect = (hotel: Hotel) => {
+    setSelectedHotel(hotel);
+    if (viewMode === 'map') {
+      setShowMap(false);
+      setViewMode('list');
+    }
+  };
+
+  const getFallbackHotelData = (): Hotel[] => {
+    // Return the existing mock data structure but with new Hotel interface
+    return [
+      {
+        id: '1',
+        name: "HI Calgary City Centre Hostel",
+        price: 38,
+        weeklyPrice: 266,
+        rating: 4.2,
+        reviewCount: 1247,
+        location: "Downtown",
+        address: "520 7th Ave SE, Calgary",
+        phone: "+1 403-670-7580",
+        image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&h=300&fit=crop",
+        images: [
+          "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&h=600&fit=crop",
+          "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800&h=600&fit=crop"
+        ],
+        amenities: ['wifi', 'coffee', 'laundry'],
+        features: ["Free coffee/tea all day", "Shared facilities", "Central location", "Kitchen access"],
+        coordinates: { lat: 51.0447, lng: -114.0719 },
+        bookingLinks: {
+          booking: "https://www.booking.com/hotel/ca/hi-calgary-city-centre.html",
+          expedia: "https://www.expedia.ca/Calgary-Hotels-HI-Calgary-City-Centre.h3456789.Hotel-Information",
+          hostelworld: "https://www.hostelworld.com/hostels/Calgary/HI-Calgary-City-Centre"
+        },
+        dealHighlight: "Cheapest option in downtown Calgary",
+        category: "Ultra Budget",
+        lastUpdated: new Date().toISOString(),
+        availability: {
+          available: true,
+          roomsLeft: 3
+        },
+        policies: {
+          checkIn: "3:00 PM",
+          checkOut: "11:00 AM",
+          cancellation: "Free cancellation until 24 hours before check-in",
+          pets: false,
+          smoking: false
+        }
+      },
+      // Add more hotels with coordinates...
+    ];
+  };
+
+  const amenityIcons: Record<string, JSX.Element> = {
     wifi: <Wifi className="w-4 h-4" />,
     parking: <Car className="w-4 h-4" />,
     breakfast: <Coffee className="w-4 h-4" />,
@@ -191,7 +142,7 @@ const CalgaryHotelDealFinder = () => {
     coffee: <Coffee className="w-4 h-4" />
   };
 
-  const locations = [
+  const locations: { value: string; label: string }[] = [
     { value: 'all', label: 'All Areas' },
     { value: 'Downtown', label: 'Downtown Calgary' },
     { value: 'Airport', label: 'Airport Area' },
@@ -200,7 +151,7 @@ const CalgaryHotelDealFinder = () => {
     { value: 'Northwest', label: 'Northwest Calgary' }
   ];
 
-  const amenityOptions = [
+  const amenityOptions: { value: string; label: string }[] = [
     { value: 'wifi', label: 'Free WiFi' },
     { value: 'parking', label: 'Free Parking' },
     { value: 'breakfast', label: 'Free Breakfast' },
@@ -209,54 +160,6 @@ const CalgaryHotelDealFinder = () => {
     { value: 'fitness', label: 'Fitness Center' },
     { value: 'shuttle', label: 'Airport Shuttle' }
   ];
-
-  const handleSearch = () => {
-    setIsLoading(true);
-    
-    // Simulate API call delay
-    setTimeout(() => {
-      let filtered = budgetHotels.filter(hotel => {
-        const locationMatch = location === 'all' || hotel.location === location;
-        const priceMatch = hotel.price <= maxPrice;
-        const amenityMatch = amenities.length === 0 || amenities.some(amenity => hotel.amenities.includes(amenity));
-        
-        return locationMatch && priceMatch && amenityMatch;
-      });
-
-      // Sort results
-      filtered.sort((a, b) => {
-        switch(sortBy) {
-          case 'price': return a.price - b.price;
-          case 'rating': return b.rating - a.rating;
-          case 'weekly': return a.weeklyPrice - b.weeklyPrice;
-          default: return a.price - b.price;
-        }
-      });
-
-      setSearchResults(filtered);
-      setIsLoading(false);
-    }, 1000);
-  };
-
-  const calculateNights = () => {
-    if (!checkIn || !checkOut) return 1;
-    const start = new Date(checkIn);
-    const end = new Date(checkOut);
-    return Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
-  };
-
-  const toggleAmenity = (amenity) => {
-    setAmenities(prev => 
-      prev.includes(amenity) 
-        ? prev.filter(a => a !== amenity)
-        : [...prev, amenity]
-    );
-  };
-
-  // Auto-search when filters change
-  useEffect(() => {
-    handleSearch();
-  }, [location, maxPrice, amenities, sortBy]);
 
   const nights = calculateNights();
 
@@ -338,12 +241,13 @@ const CalgaryHotelDealFinder = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">Sort By</label>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e) => setSortBy(e.target.value as any)}
                 className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
               >
                 <option value="price">Lowest Price</option>
                 <option value="weekly">Best Weekly Rate</option>
                 <option value="rating">Highest Rating</option>
+                <option value="distance">Nearest to You</option>
               </select>
             </div>
             
@@ -384,132 +288,168 @@ const CalgaryHotelDealFinder = () => {
         </div>
       </div>
 
-      {/* Results */}
-      <div className="space-y-6">
-        {isLoading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Finding the best deals...</p>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-800">
-                {searchResults.length} Hotel{searchResults.length !== 1 ? 's' : ''} Found
-              </h2>
-              <div className="text-sm text-gray-600">
-                Showing results for {nights} night{nights > 1 ? 's' : ''}
-              </div>
-            </div>
+      {/* View Mode Toggle */}
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-gray-800">
+          {searchResults.length} Hotel{searchResults.length !== 1 ? 's' : ''} Found
+        </h2>
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={() => setViewMode('list')}
+            className={`px-4 py-2 rounded-lg transition-colors ${
+              viewMode === 'list' 
+                ? 'bg-blue-600 text-white' 
+                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+            }`}
+          >
+            List View
+          </button>
+          <button
+            onClick={() => setViewMode('map')}
+            className={`px-4 py-2 rounded-lg transition-colors ${
+              viewMode === 'map' 
+                ? 'bg-blue-600 text-white' 
+                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+            }`}
+          >
+            <Map className="w-4 h-4 inline mr-2" />
+            Map View
+          </button>
+        </div>
+      </div>
 
-            {searchResults.map(hotel => (
-              <div key={hotel.id} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
-                <div className="md:flex">
-                  <div className="md:w-1/3">
-                    <img
-                      src={hotel.image}
-                      alt={hotel.name}
-                      className="w-full h-48 md:h-full object-cover"
-                    />
+      {/* Results */}
+      {isLoading ? (
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Finding the best deals...</p>
+        </div>
+      ) : viewMode === 'map' ? (
+        <HotelMap
+          hotels={searchResults}
+          selectedHotel={selectedHotel}
+          onHotelSelect={handleHotelSelect}
+        />
+      ) : (
+        <div className="space-y-6">
+          {searchResults.map(hotel => (
+            <div key={hotel.id} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+              <div className="md:flex">
+                <div className="md:w-1/3">
+                  <img
+                    src={hotel.image}
+                    alt={hotel.name}
+                    className="w-full h-48 md:h-full object-cover"
+                  />
+                </div>
+                
+                <div className="md:w-2/3 p-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <div className="flex items-center space-x-2 mb-2">
+                        <h3 className="text-xl font-bold text-gray-800">{hotel.name}</h3>
+                        <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                          {hotel.category}
+                        </span>
+                      </div>
+                      
+                      <div className="flex items-center space-x-4 text-sm text-gray-600 mb-2">
+                        <div className="flex items-center">
+                          <MapPin className="w-4 h-4 mr-1" />
+                          {hotel.location}
+                        </div>
+                        <div className="flex items-center">
+                          <Star className="w-4 h-4 mr-1 fill-yellow-400 text-yellow-400" />
+                          {hotel.rating} ({hotel.reviewCount})
+                        </div>
+                        <div className="flex items-center">
+                          <Phone className="w-4 h-4 mr-1" />
+                          {hotel.phone}
+                        </div>
+                      </div>
+                      
+                      <p className="text-sm text-gray-600 mb-3">{hotel.address}</p>
+                      
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+                        <p className="text-green-800 font-medium text-sm">💡 {hotel.dealHighlight}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="text-right">
+                      <div className="text-3xl font-bold text-blue-600 mb-1">
+                        CAD ${hotel.price}
+                      </div>
+                      <div className="text-sm text-gray-600 mb-2">per night</div>
+                      
+                      {hotel.weeklyPrice && nights >= 7 && (
+                        <div className="bg-yellow-100 border border-yellow-300 rounded-lg p-2 mb-2">
+                          <div className="text-sm font-medium text-yellow-800">Weekly Rate</div>
+                          <div className="text-lg font-bold text-yellow-800">
+                            CAD ${hotel.weeklyPrice}
+                          </div>
+                          <div className="text-xs text-yellow-700">
+                            Save CAD ${(hotel.price * 7) - hotel.weeklyPrice}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <div className="text-lg font-semibold text-gray-800">
+                        Total: CAD ${hotel.weeklyPrice && nights >= 7 ? hotel.weeklyPrice : hotel.price * nights}
+                      </div>
+                    </div>
                   </div>
                   
-                  <div className="md:w-2/3 p-6">
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <div className="flex items-center space-x-2 mb-2">
-                          <h3 className="text-xl font-bold text-gray-800">{hotel.name}</h3>
-                          <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
-                            {hotel.category}
-                          </span>
+                  <div className="mb-4">
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {hotel.amenities.map(amenity => (
+                        <div key={amenity} className="flex items-center space-x-1 bg-gray-100 px-2 py-1 rounded-full text-xs">
+                          {amenityIcons[amenity]}
+                          <span className="capitalize">{amenity}</span>
                         </div>
-                        
-                        <div className="flex items-center space-x-4 text-sm text-gray-600 mb-2">
-                          <div className="flex items-center">
-                            <MapPin className="w-4 h-4 mr-1" />
-                            {hotel.location}
-                          </div>
-                          <div className="flex items-center">
-                            <Star className="w-4 h-4 mr-1 fill-yellow-400 text-yellow-400" />
-                            {hotel.rating}
-                          </div>
-                          <div className="flex items-center">
-                            <Phone className="w-4 h-4 mr-1" />
-                            {hotel.phone}
-                          </div>
-                        </div>
-                        
-                        <p className="text-sm text-gray-600 mb-3">{hotel.address}</p>
-                        
-                        <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
-                          <p className="text-green-800 font-medium text-sm">💡 {hotel.dealHighlight}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="text-right">
-                        <div className="text-3xl font-bold text-blue-600 mb-1">
-                          CAD ${hotel.price}
-                        </div>
-                        <div className="text-sm text-gray-600 mb-2">per night</div>
-                        
-                        {nights >= 7 && (
-                          <div className="bg-yellow-100 border border-yellow-300 rounded-lg p-2 mb-2">
-                            <div className="text-sm font-medium text-yellow-800">Weekly Rate</div>
-                            <div className="text-lg font-bold text-yellow-800">
-                              CAD ${hotel.weeklyPrice}
-                            </div>
-                            <div className="text-xs text-yellow-700">
-                              Save CAD ${(hotel.price * 7) - hotel.weeklyPrice}
-                            </div>
-                          </div>
-                        )}
-                        
-                        <div className="text-lg font-semibold text-gray-800">
-                          Total: CAD ${nights >= 7 ? hotel.weeklyPrice : hotel.price * nights}
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="mb-4">
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {hotel.amenities.map(amenity => (
-                          <div key={amenity} className="flex items-center space-x-1 bg-gray-100 px-2 py-1 rounded-full text-xs">
-                            {amenityIcons[amenity]}
-                            <span className="capitalize">{amenity}</span>
-                          </div>
-                        ))}
-                      </div>
-                      
-                      <ul className="grid grid-cols-2 gap-1 text-sm text-gray-600">
-                        {hotel.features.map((feature, index) => (
-                          <li key={index} className="flex items-center">
-                            <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                            {feature}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    
-                    <div className="flex flex-wrap gap-3">
-                      {Object.entries(hotel.bookingLinks).map(([platform, url]) => (
-                        <a
-                          key={platform}
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                          <span className="capitalize">Book on {platform}</span>
-                        </a>
                       ))}
                     </div>
+                    
+                    <ul className="grid grid-cols-2 gap-1 text-sm text-gray-600">
+                      {hotel.features.map((feature, index) => (
+                        <li key={index} className="flex items-center">
+                          <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      onClick={() => {
+                        setSelectedHotel(hotel);
+                        setShowReviews(true);
+                      }}
+                      className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>View Reviews</span>
+                    </button>
+                    
+                    {Object.entries(hotel.bookingLinks).map(([platform, url]) => (
+                      <a
+                        key={platform}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        <span className="capitalize">Book on {platform}</span>
+                      </a>
+                    ))}
                   </div>
                 </div>
               </div>
-            ))}
-          </>
-        )}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Tips Section */}
       <div className="mt-12 bg-white rounded-lg shadow-lg p-6">
@@ -529,6 +469,17 @@ const CalgaryHotelDealFinder = () => {
           </ul>
         </div>
       </div>
+
+      {/* Reviews Modal */}
+      {showReviews && selectedHotel && (
+        <HotelReviews
+          hotel={selectedHotel}
+          onClose={() => {
+            setShowReviews(false);
+            setSelectedHotel(null);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -2,13 +2,23 @@
   "name": "calgary-hotel-deal-finder",
   "version": "1.0.0",
   "description": "A React app to find the cheapest hotels in Calgary with the best value for money",
+  "homepage": ".",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "lucide-react": "^0.263.1",
     "typescript": "^4.9.5",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "@types/google.maps": "^3.54.10",
+    "react-google-maps-api": "^2.19.2",
+    "react-hook-form": "^7.48.2",
+    "react-hot-toast": "^2.4.1",
+    "framer-motion": "^10.16.4",
+    "react-intersection-observer": "^9.5.2",
+    "date-fns": "^2.30.0",
+    "clsx": "^2.0.0",
+    "tailwind-merge": "^1.14.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.0",
@@ -23,7 +33,10 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "mobile:setup": "cd mobile-app && npm install",
+    "mobile:android": "cd mobile-app && npm run android",
+    "mobile:ios": "cd mobile-app && npm run ios"
   },
   "eslintConfig": {
     "extends": [
@@ -50,7 +63,10 @@
     "calgary",
     "deals",
     "budget",
-    "travel"
+    "travel",
+    "maps",
+    "reviews",
+    "mobile-app"
   ],
   "author": "Your Name",
   "license": "MIT"
